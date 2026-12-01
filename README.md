@@ -1,145 +1,103 @@
-# SGBD — Lei do Bem | Backend
+# SGA-LB — Lei do Bem | Backend
 
-API REST para acompanhamento de projetos de Pesquisa, Desenvolvimento e Inovação.
+API REST do projeto **SGA-LB (Sistema de Gestão e Acompanhamento da Lei do Bem)**, desenvolvido pelo **Squad 35** no contexto acadêmico da residência **BBTS**. A aplicação centraliza projetos de Pesquisa, Desenvolvimento e Inovação (PD&I), registros financeiros e técnicos, evidências, aprovação de horas, governança e preparação de informações para o FORMP&D.
 
-Centraliza autenticação, autorização por perfil, registros financeiros, dedicação de pessoas, evidências, governança e preparação de dossiês.
+> **Atenção:** este é um sistema de apoio à organização e conferência de informações. Não submete o FORMP&D ao MCTI, não concede certificação de elegibilidade e não substitui avaliação técnica, jurídica ou fiscal.
 
-Projeto acadêmico desenvolvido no contexto da residência BBTS.
-
-> Os relatórios auxiliam o preenchimento do FORMP&D. A API não realiza submissão automática ao MCTI nem certifica elegibilidade fiscal.
+**Frontend:** [Squad35-Frontend](https://github.com/Squad-35-BBTS/Squad35-Frontend).
 
 ## Tecnologias
 
-- Node.js 22.x.
-- JavaScript e Express.
-- PostgreSQL.
-- Prisma ORM 6.x.
-- JWT.
-- bcryptjs.
-- CORS e dotenv.
-- Axios.
-- Nodemailer.
-- Render para a API.
-- Neon para PostgreSQL.
+- **Node.js 22.x**, JavaScript e **Express 5**.
+- **PostgreSQL** e **Prisma ORM 6** (Prisma Client).
+- **JWT** (HS256) para autenticação, **bcryptjs** para hashes de senhas.
+- **dotenv**, **CORS**, **Axios** (integração cadastral) e **Nodemailer**.
+- Integração opcional de recuperação de senha com **SMTP, Resend, Mailjet ou Brevo**.
+- Estrutura de publicação compatível com **Render**, utilizando banco PostgreSQL como o **Neon**.
 
-O frontend consome a API por HTTPS. Credenciais do banco e chaves de autenticação permanecem no backend.
+O backend centraliza as credenciais de infraestrutura e aplica as permissões independentemente da interface.
 
-## Funcionalidades
+## Funcionalidades implementadas
 
-- Autenticação e consulta de permissões.
-- Atualização da própria conta e senha.
-- Projetos com classificação, TRL, ano-base e revisão.
-- Marcos experimentais.
-- Evidências com hash SHA-256.
-- Armazenamento dos arquivos de evidência no PostgreSQL.
-- Timesheets com justificativa e aprovação.
-- Reaprovação após edição de horas.
-- Dispêndios com validação de valores e ano-base.
-- Pareceres técnicos e alertas.
-- Fechamento e reabertura de dossiês.
-- Preparação técnica e anual FORMP&D.
-- Controle de revisão dos complementos.
-- Relatórios de apoio em CSV e impressão/HTML.
-- Auditoria das operações implementadas.
-- Consulta cadastral de CNPJ.
-
-## Perfis e autorização
-
-| Perfil | Permissões principais |
+| Módulo | Capacidades |
 | --- | --- |
-| Gestor | Gerencia registros, valida marcos/evidências, aprova horas, emite pareceres e fecha/reabre dossiês |
-| Analista P&D | Cria e edita projetos e registros operacionais; prepara dados e consulta relatórios |
-| Auditor | Consulta projetos, marcos, evidências e pessoas, sem edição ou custos |
-| Consultoria especializada | Consulta projetos e edita somente enquadramento e complemento técnico |
+| Contas e acesso | Login, leitura e alteração da própria conta/senha, permissões por perfil, redefinição de senha por token e registro público opcional (desabilitado por padrão) |
+| Portfólio de PD&I | Cadastro, edição, consulta e exclusão autorizada de iniciativas, classificação, ano-base, TRL, incerteza tecnológica, responsáveis e revisões |
+| Dashboard | Resumo de iniciativas e indicadores de acompanhamento |
+| Marcos e evidências | Cadastro e validação de marcos, upload e download de arquivos, hash SHA-256 e armazenamento no PostgreSQL |
+| Pessoas e dedicação | Timesheets com justificativa, aprovação em lote pelo gestor e nova aprovação após alterações |
+| Dispêndios | Lançamento, edição, exclusão e validação de valores e datas, com apuração e precisão decimal |
+| Governança | Pareceres técnicos vinculados à revisão, alertas, histórico de auditoria, pendências, fechamento e reabertura de dossiês |
+| Conclusão do projeto | Rota específica de finalização, condicionada à conclusão das cinco etapas previstas na regra de negócio |
+| FORMP&D | Preparação técnica por projeto e anual, consolidação por ano-base e exportação de apoio em JSON, CSV e HTML |
+| Consulta cadastral | Validação de CNPJ e consulta via BrasilAPI; não verifica elegibilidade fiscal |
 
-A tela de auditoria e logs está reservada ao gestor.
+### Regras de negócio relevantes
 
-Todos podem administrar a própria conta.
+- Registros financeiros e de dedicação são conferidos em relação ao **ano-base**.
+- Valores são preservados com precisão decimal; custos de pessoal e demais dispêndios são tratados separadamente.
+- A edição de um timesheet aprovado exige **nova aprovação**.
+- O fechamento do dossiê exige pendências resolvidas, validações e parecer favorável para a revisão atual.
+- Um dossiê fechado restringe alterações até sua reabertura autorizada.
+- Os complementos FORMP&D possuem controle de revisão; edições concorrentes podem retornar **409**.
+- Evidências são limitadas a **5 MiB** por arquivo, não podem estar vazias e recebem hash calculado pelo servidor.
+- A finalização do projeto utiliza uma ação específica, em vez de permitir definir diretamente o status como concluído.
 
-Recursos financeiros e dados restritos são filtrados conforme o perfil.
+## Perfis e permissões
 
-Rotas protegidas exigem:
+| Perfil | Acesso principal |
+| --- | --- |
+| **Gestor** | Gerencia registros, valida marcos/evidências, aprova horas, emite pareceres, resolve alertas e fecha/reabre dossiês |
+| **Analista P&D** | Cadastra e atualiza projetos e registros operacionais, prepara informações e consulta relatórios permitidos |
+| **Auditor** | Consulta projetos, marcos, evidências e dedicação, sem edição e sem acesso financeiro |
+| **Consultoria especializada** | Consulta projetos e edita somente campos autorizados de enquadramento e complementação técnica, sem dados financeiros |
+
+Todos os perfis podem consultar e atualizar a própria conta. O gestor possui acesso aos logs de auditoria. O middleware `src/Middleware/controleAcesso.js` verifica rotas e filtra dados sensíveis em respostas de perfis restritos.
+
+Rotas protegidas usam:
 
 ```http
-Authorization: Bearer TOKEN
+Authorization: Bearer SEU_TOKEN
 ```
 
-Resultados esperados:
+Respostas comuns: `400` (dados inválidos), `401` (token ausente/inválido), `403` (operação proibida), `404` (recurso não encontrado), `409` (conflito de estado ou revisão).
 
-- `401`: ausência de autenticação ou sessão inválida.
-- `403`: operação não permitida ao perfil.
-- `409`: conflito, como uma revisão desatualizada, quando aplicável.
+## Pré-requisitos
 
-A autorização é aplicada no backend, independentemente dos controles apresentados pelo frontend.
+- Node.js **22.12+**, dentro da linha 22.x (`.node-version` indica `22`).
+- npm e Git.
+- Acesso a uma instância PostgreSQL (local ou gerenciada).
 
-## Requisitos
-
-- Node.js 22.12 ou superior da linha 22.x.
-- npm.
-- Git.
-- PostgreSQL local ou uma instância Neon.
-
-As conexões da aplicação e da administração devem apontar para o mesmo banco.
-
-O projeto utiliza Prisma 6.x. Mantenha as versões registradas no `package-lock.json`.
-
-## Instalação
-
-Clone este repositório e abra o terminal na raiz.
-
-Instale as dependências:
+## Instalação e execução
 
 ```bash
+git clone https://github.com/Squad-35-BBTS/Squad35-Backend.git
+cd Squad35-Backend
 npm ci
 ```
 
-Crie um arquivo `.env` na raiz e substitua os placeholders localmente:
+Crie um arquivo `.env` na raiz, sem versioná-lo:
 
 ```env
 NODE_ENV=development
 PORT=3300
-
 DATABASE_URL="postgresql://USUARIO:SENHA@HOST_POOLER:5432/BANCO?sslmode=require"
 DIRECT_URL="postgresql://USUARIO:SENHA@HOST_DIRETO:5432/BANCO?sslmode=require"
-
-JWT_SECRET="SUBSTITUIR_POR_UM_SEGREDO_ALEATORIO"
-
+JWT_SECRET="SEGREDO_ALEATORIO_DE_PELO_MENOS_32_CARACTERES"
 ALLOW_PUBLIC_REGISTRATION=false
-
 CORS_ORIGINS=http://localhost:5173
 FRONTEND_URL=http://localhost:5173
 ```
 
-Para PostgreSQL local, ajuste as URLs às configurações do seu servidor.
+As URLs exemplificam uma instância gerenciada; em PostgreSQL local, ajuste host, porta e parâmetros. `DATABASE_URL` é usada pelo Prisma Client, enquanto `DIRECT_URL` é utilizada para comandos administrativos/migrations definidos em `prisma.config.ts`. No Neon, normalmente a primeira usa conexão com pooling e a segunda uma conexão direta, **ambas do mesmo banco**. Codifique caracteres especiais de senhas na URL.
 
-No Neon, copie as URLs fornecidas pelo painel, preservando os parâmetros de conexão.
-
-Senhas com caracteres especiais devem estar corretamente codificadas na URL.
-
-### Gerar o segredo JWT
-
-Execute no seu próprio terminal:
+Gere uma chave JWT localmente, por exemplo:
 
 ```bash
 node -e "console.log(require('node:crypto').randomBytes(48).toString('hex'))"
 ```
 
-Substitua o placeholder de `JWT_SECRET` pelo resultado.
-
-Não publique nem compartilhe esse segredo. Ele deve ter pelo menos 32 caracteres.
-
-### Conexões
-
-| Variável | Utilização |
-| --- | --- |
-| `DATABASE_URL` | Prisma Client e consultas da aplicação |
-| `DIRECT_URL` | Comandos administrativos configurados em `prisma.config.ts` |
-
-No Neon, utilize a conexão com pooling em `DATABASE_URL` e a conexão direta em `DIRECT_URL`.
-
-## Preparar o banco
-
-Com o `.env` configurado para o banco de destino:
+### Preparar o banco
 
 ```bash
 npx prisma validate
@@ -148,284 +106,193 @@ npx prisma generate
 npx prisma migrate status
 ```
 
-### Histórico de migrations
+O schema ativo é `prisma/schema.prisma`, configurado para PostgreSQL. O histórico **ativo** de migrations fica em `prisma/migrations-postgresql`. As pastas `prisma/migrations` e `prisma/mysql` preservam o histórico anterior de MySQL: **não aplique migrations MySQL ao PostgreSQL**. A migração do schema não transfere dados existentes de outro banco.
 
-- `prisma/migrations-postgresql`: migrations atuais do PostgreSQL.
-- `prisma/migrations`: histórico anterior do MySQL.
-- `prisma/mysql`: schema anterior preservado.
+**Não use `prisma migrate reset` em ambientes compartilhados:** ele descarta dados.
 
-As migrations MySQL não devem ser aplicadas ao PostgreSQL.
+### Usuários de demonstração/desenvolvimento
 
-Ao clonar o projeto, aplique as migrations versionadas. Não gere novamente a migration inicial.
-
-As migrations criam ou atualizam a estrutura; elas não transferem os dados do MySQL.
-
-Não use `prisma migrate reset` em bancos compartilhados: esse comando remove dados.
-
-## Criar usuários iniciais
-
-O seed atual prepara os quatro perfis.
-
-Defina localmente no `.env`:
+O seed em `prisma/seed.js` prepara quatro contas predefinidas, cada qual associada a um dos perfis. Para cadastrar contas ainda ausentes, defina senhas fortes no `.env`:
 
 ```env
-SEED_GESTOR_PASSWORD=""
-SEED_ANALISTA_PASSWORD=""
-SEED_AUDITOR_PASSWORD=""
-SEED_CONSULTORIA_PASSWORD=""
+SEED_GESTOR_PASSWORD="SENHA_LOCAL_FORTE"
+SEED_ANALISTA_PASSWORD="SENHA_LOCAL_FORTE"
+SEED_AUDITOR_PASSWORD="SENHA_LOCAL_FORTE"
+SEED_CONSULTORIA_PASSWORD="SENHA_LOCAL_FORTE"
 ```
 
-Preencha cada valor com uma senha de pelo menos 10 caracteres e no máximo 72 bytes.
-
-Depois execute:
+Cada senha deve conter pelo menos **10 caracteres** e no máximo **72 bytes**. Execute:
 
 ```bash
 npx prisma db seed
 ```
 
-Comportamento:
+O seed preserva contas existentes, seus perfis e senhas; não reinicializa os dados de projeto. As identidades configuradas para o seed encontram-se no próprio arquivo de código. Não publique senhas nem execute o seed automaticamente em toda inicialização.
 
-- Cria as contas ausentes.
-- Salva hashes bcrypt.
-- Preserva senhas e perfis das contas existentes.
-- Não redefine senhas.
-- Não remove projetos ou usuários.
-
-Os identificadores das contas estão definidos em `prisma/seed.js`.
-
-Para utilizar um ambiente compartilhado, solicite acesso ao responsável. Não publique credenciais no README.
-
-Não execute o seed automaticamente em cada inicialização do servidor.
-
-## Executar
-
-Desenvolvimento com reinicialização automática:
+### Iniciar a API
 
 ```bash
 npm run dev
 ```
 
-Execução normal:
+Para execução sem recarregamento automático:
 
 ```bash
 npm start
 ```
 
-Endereço local padrão:
+Endereço padrão: `http://localhost:3300`.
 
-```text
-http://localhost:3300
-```
-
-### Health check
-
-```http
-GET /health
-```
-
-Resposta esperada:
+O health check público é `GET /health`:
 
 ```json
-{
-  "status": "ok",
-  "servico": "Squad35 Backend"
-}
+{"status":"ok","servico":"Squad35 Backend"}
 ```
 
-Essa rota confirma que o servidor responde. Ela não comprova, sozinha, a conexão com o banco.
+O health check indica que o servidor responde, **não** que o banco esteja acessível.
 
-## Principais endpoints
+## Referência de endpoints
 
-Os caminhos são relativos à raiz da API. O backend não utiliza o prefixo `/api`.
+> Os endpoints são relativos à **raiz da API**, sem o prefixo `/api`. O proxy de desenvolvimento do frontend remove esse prefixo quando usado localmente.
 
 | Método | Rota | Finalidade |
 | --- | --- | --- |
-| POST | `/auth/login` | Autenticar |
-| GET | `/auth/me` | Consultar a própria conta |
-| GET | `/auth/permissoes` | Consultar permissões |
-| PUT | `/auth/me` | Atualizar a própria conta |
-| PUT | `/auth/me/senha` | Alterar a própria senha |
-| GET | `/elegibilidade/dashboard` | Consultar dashboard |
-| GET / POST | `/iniciativas` | Listar/criar projetos |
-| GET / PUT / DELETE | `/iniciativas/:id` | Consultar/editar/excluir projeto |
-| GET / POST | `/iniciativas/:iniciativaId/marcos` | Consultar/criar marcos |
-| GET | `/evidencias/:evidenciaId/arquivo` | Baixar evidência |
-| GET / POST | `/iniciativas/:iniciativaId/timesheets` | Consultar/registrar horas |
-| POST | `/timesheets/aprovar-lote` | Aprovar horas |
-| GET / POST | `/iniciativas/:iniciativaId/dispendios` | Consultar/criar dispêndios |
-| PUT / DELETE | `/iniciativas/:iniciativaId/dispendios/:dispendioId` | Editar/excluir dispêndio |
-| GET | `/iniciativas/:iniciativaId/dossie` | Consultar dossiê |
-| POST | `/iniciativas/:iniciativaId/dossie/fechar` | Fechar dossiê |
-| POST | `/iniciativas/:iniciativaId/dossie/reabrir` | Reabrir dossiê |
-| GET | `/relatorios/formpd` | Consultar/exportar apoio FORMP&D |
-| GET / PUT | `/relatorios/formpd/:anoBase/preparacao` | Preparação anual |
-| GET / PUT | `/iniciativas/:iniciativaId/formpd` | Preparação do projeto |
-| GET | `/auditoria` | Consultar logs permitidos |
-| GET | `/public/cnpj/:cnpj` | Consulta cadastral pública |
+| `GET` | `/health` | Estado básico do servidor (pública) |
+| `POST` | `/auth/login` | Login (pública) |
+| `POST` | `/auth/register` | Cadastro público somente se habilitado |
+| `POST` | `/auth/recuperar-senha` | Solicitar redefinição |
+| `POST` | `/auth/redefinir-senha` | Definir nova senha com token |
+| `GET` | `/public/cnpj/:cnpj` | Consulta cadastral via BrasilAPI (pública) |
+| `GET` | `/auth/me`, `/auth/permissoes` | Conta e permissões |
+| `PUT` | `/auth/me`, `/auth/me/senha` | Atualizar conta/senha |
+| `GET` | `/usuarios`, `/auditoria` | Usuários permitidos e auditoria |
+| `GET` | `/elegibilidade/dashboard` | Dashboard |
+| `GET`, `POST` | `/iniciativas` | Listar/criar projetos |
+| `GET`, `PUT`, `DELETE` | `/iniciativas/:id` | Detalhar/editar/excluir projeto |
+| `GET` | `/apuracao/financeira` | Apuração financeira |
+| `GET` | `/relatorios/mcti` | Prévia interna para apoio |
+| `GET` | `/relatorios/formpd?ano_base=2026&formato=json` | Consolidação FORMP&D (formatos: `json`, `csv`, `html`) |
+| `GET`, `PUT` | `/relatorios/formpd/:anoBase/preparacao` | Preparação anual |
+| `GET`, `PUT` | `/iniciativas/:iniciativaId/formpd` | Complementação por projeto |
+| `GET`, `POST` | `/iniciativas/:iniciativaId/marcos` | Marcos |
+| `PUT` | `/iniciativas/:iniciativaId/marcos/:marcoId` | Editar marco |
+| `POST` | `/iniciativas/:iniciativaId/marcos/:marcoId/validar` | Validar marco |
+| `POST` | `/iniciativas/:iniciativaId/marcos/:marcoId/evidencias` | Anexar evidência |
+| `GET` | `/evidencias/:evidenciaId/arquivo` | Baixar evidência |
+| `POST` | `/evidencias/:evidenciaId/validar` | Validar evidência |
+| `GET`, `POST` | `/iniciativas/:iniciativaId/timesheets` | Listar/criar horas |
+| `PUT` | `/iniciativas/:iniciativaId/timesheets/:timesheetId` | Editar horas |
+| `POST` | `/timesheets/aprovar-lote` | Aprovar horas |
+| `GET`, `POST` | `/iniciativas/:iniciativaId/dispendios` | Listar/criar dispêndios |
+| `PUT`, `DELETE` | `/iniciativas/:iniciativaId/dispendios/:dispendioId` | Editar/excluir dispêndio |
+| `GET`, `POST` | `/iniciativas/:iniciativaId/pareceres` | Pareceres técnicos |
+| `GET` | `/alertas` | Consultar alertas |
+| `POST` | `/iniciativas/:iniciativaId/alertas` | Criar alerta |
+| `POST` | `/alertas/:alertaId/resolver` | Resolver alerta |
+| `GET` | `/iniciativas/:iniciativaId/dossie` | Consultar pendências/dossiê |
+| `POST` | `/iniciativas/:iniciativaId/dossie/fechar` | Fechar dossiê |
+| `POST` | `/iniciativas/:iniciativaId/dossie/reabrir` | Reabrir dossiê |
+| `POST` | `/iniciativas/:iniciativaId/finalizar` | Finalizar projeto conforme regras de conclusão |
 
-A disponibilidade das operações depende do perfil e das regras do recurso.
+A permissão de cada operação depende do perfil e do estado do registro. Consulte `src/routes.js` e `src/Middleware/controleAcesso.js` para a definição efetiva das rotas e políticas.
 
-O cadastro público permanece desativado por padrão.
-
-A consulta cadastral não avalia automaticamente a elegibilidade à Lei do Bem.
-
-## Regras relevantes
-
-- Datas financeiras devem pertencer ao ano-base do projeto.
-- Valores monetários preservam precisão decimal.
-- Somas são tratadas em centavos quando aplicável.
-- O custo apropriado não recebe novamente o percentual de elegibilidade.
-- Custos de pessoal e dispêndios são apresentados separadamente.
-- Editar um timesheet aprovado exige nova aprovação.
-- Aprovação completa exige justificativa, autor e data.
-- Dossiê fechado bloqueia as alterações implementadas até reabertura autorizada.
-- Revisões conflitantes da preparação podem retornar 409.
-- Evidências devem ser arquivos não vazios de até 5 MiB.
-- O servidor calcula o hash das evidências.
-- O fechamento depende das pendências e do parecer da revisão atual.
-
-## Testes
-
-Quando as suítes e scripts de testes estiverem presentes no checkout:
+### Exemplo de autenticação
 
 ```bash
-npm test
-npm run test:integration
+curl -X POST http://localhost:3300/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email":"USUARIO_AUTORIZADO","senha":"SENHA_LOCAL"}'
 ```
 
-### Testes com dependências simuladas
+Após obter o token, inclua `Authorization: Bearer TOKEN` nas rotas protegidas. Nunca copie tokens reais para documentação, issues ou logs.
 
-`npm test` executa as suítes configuradas com dependências simuladas.
+## Recuperação de senha por e-mail
 
-Esses testes não comprovam a conexão com o PostgreSQL real.
+O recurso utiliza tokens aleatórios de uso único, armazenados como hash SHA-256, com **validade de 15 minutos**. A configuração exige `FRONTEND_URL` e um remetente autorizado. O envio efetivo requer que o provedor esteja operacional.
 
-### Integração com banco
+Escolha **apenas um** `EMAIL_PROVIDER`:
 
-`npm run test:integration` verifica a conexão e a estrutura do banco apontado pelo `.env`.
-
-Essa verificação não substitui os fluxos completos pelo frontend nem testes de concorrência.
-
-### Testes funcionais integrados
-
-Utilize contas autorizadas e dados fictícios para conferir:
-
-1. Criação e edição de projeto.
-2. Soma exata de R$ 0,10 e R$ 0,20.
-3. Rejeição de lançamento fora do ano-base.
-4. Cadastro, aprovação, edição e reaprovação de horas.
-5. Upload, download e validação de evidências.
-6. Permissões dos quatro perfis.
-7. Preparação e exportação do dossiê.
-8. Fechamento e reabertura conforme as pendências.
-9. Registros de auditoria.
-10. Rejeição de chamadas diretas não autorizadas com status 403.
-
-## Recuperação de senha
-
-Endpoints:
-
-```http
-POST /auth/recuperar-senha
-POST /auth/redefinir-senha
-```
-
-O envio real depende da configuração de um provedor.
-
-Não considere a recuperação operacional apenas porque o backend está publicado.
-
-### SMTP
-
-Configure:
-
-- `EMAIL_PROVIDER=smtp`.
-- `SMTP_HOST`.
-- `SMTP_PORT`.
-- `SMTP_SECURE`.
-- `SMTP_USER`.
-- `SMTP_PASSWORD`.
-- `SMTP_FROM`.
-
-### Provedor HTTPS
-
-Para a opção implementada:
-
-- `EMAIL_PROVIDER=resend`.
-- `RESEND_API_KEY`.
-- `EMAIL_FROM`.
-
-O remetente precisa estar autorizado no provedor.
-
-Em produção, `FRONTEND_URL` deve utilizar HTTPS.
-
-Nenhuma dessas credenciais deve ser versionada.
-
-## Publicação no Render
-
-| Configuração | Valor |
+| Provedor | Variáveis relevantes |
 | --- | --- |
-| Runtime | Node |
-| Node.js | 22.x |
+| `smtp` (padrão) | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` (ou `EMAIL_FROM`) |
+| `resend` | `RESEND_API_KEY`, `EMAIL_FROM` |
+| `mailjet` | `MAILJET_API_KEY`, `MAILJET_SECRET_KEY`, `EMAIL_FROM`, `EMAIL_FROM_NAME` (opcional) |
+| `brevo` | `BREVO_API_KEY`, `EMAIL_FROM`, `EMAIL_FROM_NAME` (opcional) |
+
+Exemplo para um provedor HTTPS:
+
+```env
+EMAIL_PROVIDER=resend
+EMAIL_FROM="Equipe <no-reply@DOMINIO_AUTORIZADO>"
+RESEND_API_KEY="CHAVE_LOCAL_NAO_VERSIONADA"
+```
+
+A URL do frontend deve ser HTTPS em produção. Em planos com restrição de saída SMTP, escolha uma integração HTTPS suportada. A limitação de requisições de recuperação atual funciona **por processo**, não globalmente entre instâncias.
+
+## Estrutura principal
+
+```text
+prisma/
+  schema.prisma                 # Schema PostgreSQL ativo
+  migrations-postgresql/       # Migrations ativas
+  migrations/                  # Histórico anterior MySQL
+  mysql/                       # Schema MySQL legado
+  seed.js                      # Perfis e contas iniciais
+src/
+  Middleware/                  # Autenticação, autorização, limites
+  controllers/                 # Rotas e regras por domínio
+  services/                    # Prisma, relatórios, e-mail e FORMP&D
+  utils/                       # Valores e regras financeiras
+  routes.js                    # Registro de endpoints
+  server.js                    # Inicialização do Express
+tests/                           # Arquivos de teste existentes
+prisma.config.ts                # Configuração Prisma
+package.json
+```
+
+## Verificação e testes
+
+No `package.json` atual estão disponíveis os scripts:
+
+```bash
+npm run dev
+npm start
+npm run build
+npm run db:deploy
+```
+
+`npm run build` executa `prisma generate`, e `npm run db:deploy` executa `prisma migrate deploy`.
+
+**Importante:** existem arquivos de teste em `tests/` (inclusive `tests/integration/`), mas **não há scripts `npm test` e `npm run test:integration` configurados no `package.json` atual**. Para integrá-los à rotina do projeto, primeiro configure scripts e dependências necessárias; não presuma que esses comandos funcionam no checkout atual.
+
+Verificações recomendadas em um ambiente de testes isolado: login e permissões, cadastro/edição, ano-base, precisão dos valores, upload e download, reaprovação de horas, pareceres, exportação e fechamento/reabertura/finalização. Não execute operações destrutivas sobre dados reais.
+
+## Publicação
+
+Exemplo de configuração de serviço Node.js no Render:
+
+| Item | Configuração sugerida |
+| --- | --- |
+| Runtime | Node.js 22.x |
 | Build | `npm ci --include=dev && npx prisma generate` |
 | Start | `npx prisma migrate deploy && npm start` |
 | Health check | `/health` |
 
-O servidor utiliza a porta fornecida pelo ambiente e escuta em `0.0.0.0`.
+Configure no serviço as variáveis `NODE_ENV=production`, `DATABASE_URL`, `DIRECT_URL`, `JWT_SECRET`, `ALLOW_PUBLIC_REGISTRATION=false`, `CORS_ORIGINS` e `FRONTEND_URL`. Adicione as variáveis do provedor de e-mail somente se o recurso estiver ativado.
 
-Cadastre no painel:
+`CORS_ORIGINS` aceita origens exatas separadas por vírgula, sem barras finais ou caminhos. Ao mudar a URL do frontend, atualize `CORS_ORIGINS` e `FRONTEND_URL`.
 
-- `NODE_ENV=production`.
-- `DATABASE_URL`.
-- `DIRECT_URL`.
-- `JWT_SECRET`.
-- `ALLOW_PUBLIC_REGISTRATION=false`.
-- `CORS_ORIGINS`.
-- `FRONTEND_URL`.
+**Segurança:** não versione `.env`, URLs de banco com credenciais, tokens, senhas, dumps, evidências reais ou logs sensíveis. Variáveis públicas do frontend não podem conter segredos. Se uma credencial for exposta, revogue-a e substitua-a imediatamente.
 
-Cadastre as variáveis do provedor de e-mail somente ao configurar esse recurso.
+## Limitações e próximos cuidados
 
-`CORS_ORIGINS` aceita origens exatas separadas por vírgula. Use esquema e domínio, sem caminhos ou barra final.
+- Relatórios e indicadores são **apoio interno**, não uma submissão ou homologação oficial.
+- O envio de e-mail depende de provedor configurado e validado no ambiente de destino.
+- O controle de frequência de recuperação é local ao processo; múltiplas instâncias requerem mecanismo compartilhado.
+- O `/health` não faz teste de conectividade do PostgreSQL.
+- A integração ponta a ponta, a acessibilidade e a operação sob carga exigem validações próprias em ambiente controlado.
 
-Ao alterar o domínio do frontend:
+---
 
-1. Atualize `CORS_ORIGINS`.
-2. Atualize `FRONTEND_URL`.
-3. Aplique a nova configuração do serviço.
-4. Teste o login pelo novo endereço.
-
-Instâncias gratuitas podem dormir e apresentar demora na primeira requisição.
-
-As portas SMTP usuais são bloqueadas no Render Free; nesse ambiente, utilize a opção HTTPS para o envio de e-mail.
-
-Confira os limites e as condições dos provedores antes da publicação.
-
-## Segurança
-
-Não versione:
-
-- `.env` e suas cópias.
-- Dumps de banco.
-- Senhas.
-- Chaves privadas.
-- Tokens.
-- URLs reais de conexão.
-- Evidências reais.
-- Logs e capturas contendo dados sensíveis.
-
-Arquivos `.env.example` devem conter apenas placeholders.
-
-O `.gitignore` não remove segredos já versionados.
-
-Em caso de exposição:
-
-1. Revogue ou troque a credencial.
-2. Atualize os serviços que a utilizam.
-3. Revise o histórico e os locais onde ela foi publicada.
-
-## Limitações
-
-- O limite de recuperação de senha atual é por processo.
-- Múltiplas instâncias exigem armazenamento compartilhado para um limite global.
-- A configuração de proxy deve corresponder à infraestrutura antes de depender do IP do cliente para controles operacionais.
-- Relatórios não equivalem a submissão oficial ou aprovação fiscal.
-- Serviços gratuitos possuem limites e não garantem disponibilidade contínua.
-- O projeto acadêmico não deve ser tratado como sistema certificado para obrigações fiscais.
+**Projeto acadêmico — Squad 35 | Residência BBTS**  
+[Frontend](https://github.com/Squad-35-BBTS/Squad35-Frontend) · [Backend](https://github.com/Squad-35-BBTS/Squad35-Backend)
